@@ -2271,7 +2271,7 @@ class PointSystemPlugin(BirthdayFeatureMixin, LotteryFeatureMixin, Star):
                 resolved[key] = configured
         return resolved
 
-    def _format_msg(self, template_key: str, **kwargs: Any) -> str:
+    def _format_msg(self, template_key: str, /, **kwargs: Any) -> str:
         message = self._get_templates().get(
             template_key, DEFAULT_TEMPLATES.get(template_key, "")
         )
@@ -2581,8 +2581,14 @@ class PointSystemPlugin(BirthdayFeatureMixin, LotteryFeatureMixin, Star):
                 return True
         return False
 
-    def _format_special_reward_message(self, entry: Dict[str, Any], **kwargs: Any) -> str:
-        template = entry["reply_template"].strip()
+    def _format_special_reward_message(
+        self, reward_entry: Dict[str, Any], /, **kwargs: Any
+    ) -> str:
+        entry_name = self._normalize_text(reward_entry.get("name"))
+        kwargs.setdefault("entry", entry_name)
+        if "name" not in kwargs:
+            kwargs["name"] = self._get_points_name()
+        template = self._normalize_text(reward_entry.get("reply_template")).strip()
         if not template:
             template = (
                 "{user}触发了活动词条【{entry}】，获得 {points} {name}。"
@@ -2591,10 +2597,11 @@ class PointSystemPlugin(BirthdayFeatureMixin, LotteryFeatureMixin, Star):
         try:
             return self._single_line_message(template.format(**kwargs))
         except Exception:
-            logger.warning(f"日期奖励词条 {entry['name']} 的回复模板格式异常，已回退默认模板。")
+            logger.warning(f"日期奖励词条 {entry_name} 的回复模板格式异常，已回退默认模板。")
             return self._single_line_message(
-                f"{kwargs['user']}触发了活动词条【{kwargs['entry']}】，获得 "
-                f"{kwargs['points']} {kwargs['name']}。当前共有 {kwargs['total']} {kwargs['name']}。"
+                f"{kwargs.get('user', '')}触发了活动词条【{kwargs['entry']}】，获得 "
+                f"{kwargs.get('points', 0)} {kwargs['name']}。"
+                f"当前共有 {kwargs.get('total', 0)} {kwargs['name']}。"
             )
 
     def _is_command_like_message(self, message: str) -> bool:
