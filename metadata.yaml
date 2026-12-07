@@ -5,6 +5,6 @@ description: astrbot_plugin_point_system 是一个面向 AstrBot 群聊场景的
 version: 2.4.2
 repo: https://github.com/menglimi/astrbot_plugin_point_system
 astrbot_version: ">=4.22.0"
-pages:
-  - name: 兑换管理
-    title: 兑换管理
+# Standalone page lives in pages/兑换管理/index.html and is auto-discovered by
+# AstrBot 4.29+ / 4.30+ PluginPageService without tripping stock 4.30 ViewSpec
+# ASCII-only name validation.

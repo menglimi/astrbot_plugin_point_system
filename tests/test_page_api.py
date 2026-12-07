@@ -136,6 +136,20 @@ class PageApiTests(unittest.TestCase):
         self.assertNotIn("personal_prizes", settings["lottery_settings"])
         self.assertIn("personal_prizes", self.plugin.config["lottery_settings"])
 
+    def test_metadata_compatible_with_astrbot_430_viewspec_and_page_autodiscovery(self):
+        from pathlib import Path
+        import re
+        import yaml
+
+        repo_root = Path(__file__).resolve().parent.parent
+        meta = yaml.safe_load((repo_root / "metadata.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(meta["display_name"], "群积分助手")
+        for key in ("views", "pages"):
+            for entry in meta.get(key) or []:
+                name = entry if isinstance(entry, str) else entry.get("name", "")
+                self.assertRegex(name, r"^[a-zA-Z0-9_-]+$")
+        self.assertTrue((repo_root / "pages" / "兑换管理" / "index.html").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
