@@ -300,6 +300,31 @@ class PointSystemPlugin(BirthdayFeatureMixin, LotteryFeatureMixin, Star):
     def _plain_result(self, event: AstrMessageEvent, text: Any):
         return event.plain_result(self._single_line_message(text))
 
+    async def _send_passive_group_notice(
+        self, event: AstrMessageEvent, text: Any
+    ) -> bool:
+        """旁路发送群聊被动提示，避免占用当前事件回复状态而阻断后续对话。"""
+        formatted = self._single_line_message(text)
+        if not formatted:
+            return False
+
+        target = str(getattr(event, "unified_msg_origin", "") or "").strip()
+        context = getattr(self, "context", None)
+        context_sender = getattr(context, "send_message", None)
+        if not target or not callable(context_sender):
+            return False
+
+        try:
+            sent = context_sender(target, MessageChain([Plain(formatted)]))
+            if inspect.isawaitable(sent):
+                sent = await sent
+            return bool(sent)
+        except Exception as exc:
+            logger.warning(
+                f"旁路发送群聊被动提示失败: target={target}, error={exc}"
+            )
+            return False
+
     def _normalize_backup_time(self, value: Any) -> str:
         text = self._normalize_text(value).strip()
         if re.fullmatch(r"(?:[01]?\d|2[0-3]):[0-5]\d", text):
@@ -1074,8 +1099,8 @@ class PointSystemPlugin(BirthdayFeatureMixin, LotteryFeatureMixin, Star):
         normalized = self._normalize_display_name(name)
         if not normalized:
             return "你"
-        if len(normalized) > 12:
-            return normalized[:12]
+        if len(normalized) > 24:
+            return f"{normalized[:21]}..."
         return normalized
 
     def _normalize_group_store(
@@ -3750,8 +3775,15 @@ class PointSystemPlugin(BirthdayFeatureMixin, LotteryFeatureMixin, Star):
         if message and not self._is_command_like_message(message):
             special_reward_message = await self._try_special_date_reward(event, message)
             if special_reward_message is not None:
-                if special_reward_message:
-                    yield self._plain_result(event, special_reward_message)
+                formatted_reward = self._single_line_message(special_reward_message)
+                if formatted_reward:
+                    sent = await self._send_passive_group_notice(
+                        event, formatted_reward
+                    )
+                    if not sent and not bool(
+                        getattr(event, "is_at_or_wake_command", False)
+                    ):
+                        yield self._plain_result(event, formatted_reward)
                 return
 
         activity_cfg = self._get_activity_settings()
